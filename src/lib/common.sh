@@ -119,6 +119,11 @@ burn_rewrite() {
     sync "$1" 2>/dev/null || sync
 }
 
+# sync_applied — flush the boot and root filesystems at the end of a phase.
+sync_applied() {
+    sync -f "$RPI_PRESEED_BOOT_DIR" "$STATE_DIR" 2>/dev/null || sync
+}
+
 # user_ids USER — "uid:gid" for USER on the target, empty when not found.
 user_ids() {
     if [ -z "$RPI_PRESEED_ROOT" ]; then
