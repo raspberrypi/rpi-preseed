@@ -108,6 +108,23 @@ EOF
 
     rm -rf "$ROOT"
 
+    # --- A config that does not parse: secrets blanked in the bundle, no temp store left ---
+    ROOT=$(mktemp -d)
+    mkdir -p "$ROOT/etc" "$ROOT/boot/firmware"
+    echo "pi:x:1000:1000::/home/pi:/bin/sh" >"$ROOT/etc/passwd"
+    CFG="$ROOT/boot/firmware/rpi-preseed.toml"
+    printf '%s\n' 'config_version = "1.0"' '[wlan]' 'ssid = "HomeNet"' 'password = "Unparsed-S3cret-77"' \
+        '[runcmd]' 'late = ["echo a",' >"$CFG"
+    _ti_tmp=$(mktemp -d)
+    TMPDIR="$_ti_tmp" rpp apply --phase base >/dev/null 2>&1
+    assert_eq "a config that does not parse leaves no temp store behind" "$(ls -A "$_ti_tmp")" ""
+    _ti_bundle=$(TMPDIR="$_ti_tmp" rpp collect-logs 2>/dev/null)
+    assert_ncontains "bundle of an unparsable config has no secret" "$(tar xzOf "$_ti_bundle" 2>/dev/null)" "Unparsed-S3cret-77"
+    assert_contains "bundle of an unparsable config still has config.toml" "$(tar tzf "$_ti_bundle" 2>/dev/null)" "config.toml"
+    _ti_bundle=$(rpp collect-logs --full 2>/dev/null)
+    assert_contains "--full bundle keeps config.toml" "$(tar tzf "$_ti_bundle" 2>/dev/null)" "config.toml"
+    rm -rf "$ROOT" "$_ti_tmp"
+
     # --- Secret redaction in config + report (separate sandbox) ---
     ROOT=$(mktemp -d)
     mkdir -p "$ROOT/etc" "$ROOT/boot/firmware" "$ROOT/home/pi"
