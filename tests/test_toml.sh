@@ -105,6 +105,30 @@ EOF
     toml_cleanup
     rm -f "$_tt_x"
 
+    # A string that never closes is refused, not applied truncated.
+    _tt_s=$(mktemp)
+    for _tt_q in '"' "'"; do
+        printf 'config_version = "1.0"\n[system]\nhostname = %sunterminated\n' "$_tt_q" >"$_tt_s"
+        if toml_parse "$_tt_s" 2>/dev/null; then
+            no "unterminated $_tt_q string is a hard error"
+        else
+            ok "unterminated $_tt_q string is a hard error"
+        fi
+        toml_cleanup
+    done
+    printf 'config_version = "1.0"\n[runcmd]\nlate = [\n  "echo x,\n  "echo y",\n]\n' >"$_tt_s"
+    if toml_parse "$_tt_s" 2>/dev/null; then
+        no "an unterminated string in an array is a hard error"
+    else
+        ok "an unterminated string in an array is a hard error"
+    fi
+    toml_cleanup
+    printf 'config_version = "1.0"\n[system]\nhostname = "closed"   # fine\n' >"$_tt_s"
+    toml_parse "$_tt_s" 2>/dev/null || no "a closed string followed by a comment still parses"
+    assert_eq "a closed string followed by a comment keeps its value" "$(toml_get system.hostname)" "closed"
+    toml_cleanup
+    rm -f "$_tt_s"
+
     # Multi-line strings are outside the accepted subset. Parsing one used to
     # scatter it into stray fragments that runcmd would then execute, so the
     # whole file is now refused instead.

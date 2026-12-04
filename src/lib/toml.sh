@@ -30,6 +30,7 @@ _unescape_basic() {
 # print one record per token we care about, in order:
 #   B<value>   basic string literal (escapes left intact for _unescape_basic)
 #   L<value>   literal string (no unescape)
+#   U<value>   a quoted string with no closing quote, which we reject
 #   ]          the bracket that closes the array TEXT opens
 #   M          a multi-line string delimiter (""" or '''), which we reject
 # Scanning stops at either of the last two. Only unquoted, uncommented brackets
@@ -52,7 +53,7 @@ _toml_scan() {
                     if (c == "\"") break
                     val = val c; i++
                 }
-                print "B" val
+                print (i > n ? "U" : "B") val
             } else if (c == "\x27") {   # single quote: literal string, no unescape
                 if (substr($0, i, 3) == "\x27\x27\x27") { print "M"; exit }
                 i++; val = ""
@@ -61,7 +62,7 @@ _toml_scan() {
                     if (c == "\x27") break
                     val = val c; i++
                 }
-                print "L" val
+                print (i > n ? "U" : "L") val
             } else if (c == "#") {
                 next                    # comment runs to end of line
             } else if (c == "[") {
@@ -128,7 +129,7 @@ $_tp_raw"
             case "$_tp_raw" in
                 *']'*)
                     if _toml_array_closed "$_tp_arrbuf"; then
-                        _toml_flush_array "$_tp_arrkey" "$_tp_arrbuf"
+                        _toml_flush_array "$_tp_arrkey" "$_tp_arrbuf" || return 1
                         _tp_collect=""; _tp_arrkey=""; _tp_arrbuf=""
                     fi ;;
             esac
@@ -177,15 +178,12 @@ $_tp_table $_tp_n"
         case "$_tp_val" in
             '['*)
                 if _toml_array_closed "$_tp_val"; then
-                    _toml_flush_array "$_tp_fqk" "$_tp_val"
+                    _toml_flush_array "$_tp_fqk" "$_tp_val" || return 1
                 else
                     _tp_collect=1; _tp_arrkey="$_tp_fqk"; _tp_arrbuf="$_tp_val"
                 fi ;;
-            '"'*)
-                _tp_s=$(_toml_scalar_string "$_tp_val" '"')
-                _toml_put s "$_tp_fqk" "$_tp_s" ;;
-            "'"*)
-                _tp_s=$(_toml_scalar_string "$_tp_val" "'")
+            '"'*|"'"*)
+                _tp_s=$(_toml_scalar_string "$_tp_val") || { echo "toml: unterminated string for key: $_tp_fqk" >&2; return 1; }
                 _toml_put s "$_tp_fqk" "$_tp_s" ;;
             *)
                 # Bare token: bool / int. Drop any inline comment.
@@ -202,13 +200,14 @@ $_tp_table $_tp_n"
     return 0
 }
 
-# _toml_scalar_string RHS QUOTECHAR — extract a single quoted string value,
+# _toml_scalar_string RHS — extract a single quoted string value,
 # discarding any trailing inline comment.
 _toml_scalar_string() {
     _tss_first=$(printf '%s\n' "$1" | _toml_scan | head -n1)
     case "$_tss_first" in
         B*) _unescape_basic "${_tss_first#B}" ;;
         L*) printf '%s' "${_tss_first#L}" ;;
+        U*) return 1 ;;
         *)  printf '%s' "" ;;
     esac
 }
@@ -221,6 +220,7 @@ _toml_flush_array() {
         case "$_tfa_e" in
             B*) _toml_put a "$_tfa_key" "$(_unescape_basic "${_tfa_e#B}")" ;;
             L*) _toml_put a "$_tfa_key" "${_tfa_e#L}" ;;
+            U*) echo "toml: unterminated string in array for key: $_tfa_key" >&2; exit 1 ;;
         esac
     done
 }
