@@ -49,6 +49,8 @@ assert_file()      { if [ -f "$2" ]; then ok "$1"; else no "$1 (no file: $2)"; f
 . "$REPO/tests/test_ownership.sh"
 # shellcheck source=tests/test_modes.sh
 . "$REPO/tests/test_modes.sh"
+# shellcheck source=tests/test_ssh.sh
+. "$REPO/tests/test_ssh.sh"
 # shellcheck source=tests/test_integration.sh
 . "$REPO/tests/test_integration.sh"
 
@@ -61,6 +63,7 @@ echo "== home files ==" ; t_home_artefacts
 echo "== modes =="        ; t_modes
 echo "== written files ==" ; t_written_modes
 echo "== connect device token ==" ; t_connect_device_token
+echo "== ssh ==" ; t_ssh
 echo "== integration ==" ; t_integration
 echo "== slot state ==" ; t_slot_state
 echo "== rota etc ==" ; t_rota_etc
