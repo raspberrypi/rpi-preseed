@@ -40,6 +40,14 @@ t_modes() {
     assert_eq "an explicit mode overrides what was there" \
         "$(stat -c %a "$_tm_d/leaky")" "600"
 
+    _tm_calls=$(
+        # shellcheck disable=SC2317  # called by sync_applied, not from here
+        sync() { echo "sync $*"; }
+        sync_applied
+    )
+    assert_eq "sync_applied flushes the boot partition and the state directory's filesystem" \
+        "$_tm_calls" "sync -f $RPI_PRESEED_BOOT_DIR $STATE_DIR"
+
     rm -rf "$_tm_d"
 }
 

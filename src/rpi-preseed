@@ -157,6 +157,7 @@ do_base() {
     report_write applied
     log_info "base configuration applied"
     redact_cleanup; toml_cleanup; log_cleanup
+    sync_applied
     return 0
 }
 
@@ -175,6 +176,7 @@ _base_fail() {
     [ "${1:-}" != retry ] || printf 'retry=1\nattempts=%s\n' "${2:-0}" >>"$STAMP_FAILED"
     report_write failed
     redact_cleanup 2>/dev/null || true
+    sync_applied
 }
 
 # redact_config_secrets FILE — blank secret values in the config, if writable.
@@ -222,6 +224,7 @@ do_runcmd() {
     write_stamp "$_dr_stamp"
     report_write "runcmd-$_dr_phase-done"
     redact_cleanup; toml_cleanup; log_cleanup
+    sync_applied
     return 0
 }
 
