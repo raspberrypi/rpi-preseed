@@ -21,13 +21,18 @@ apply_boot() {
             _ab_cmd=$(target_path /boot/firmware/cmdline.txt)
             [ -f "$_ab_cmd" ] || _ab_cmd=$(target_path /boot/cmdline.txt)
             writable_or_skip boot.cmdline_txt "$_ab_cmd" || return 0
-            if [ -f "$_ab_cmd" ]; then
-                # cmdline.txt is a single line; append space-separated.
-                _ab_cur=$(cat "$_ab_cmd")
-                printf '%s %s\n' "$_ab_cur" "$_ab_add" | atomic_write "$_ab_cmd"
-            else
-                printf '%s\n' "$_ab_add" | atomic_write "$_ab_cmd"
-            fi
+            # cmdline.txt is a single line; append the words it lacks.
+            _ab_old=$(cat "$_ab_cmd" 2>/dev/null)
+            _ab_cur=$_ab_old
+            set -f
+            for _ab_w in $_ab_add; do
+                case " $_ab_cur " in
+                    *" $_ab_w "*) ;;
+                    *) _ab_cur="${_ab_cur:+$_ab_cur }$_ab_w" ;;
+                esac
+            done
+            set +f
+            [ "$_ab_cur" = "$_ab_old" ] || printf '%s\n' "$_ab_cur" | atomic_write "$_ab_cmd"
             report_key boot.cmdline_txt applied
         fi
     fi

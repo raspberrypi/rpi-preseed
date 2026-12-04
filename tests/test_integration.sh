@@ -227,6 +227,8 @@ config_version = "1.0"
 ssid = "HomeNet"
 password = "hunter2hunter2"
 country = "GB"
+[boot]
+cmdline_txt = "quiet splash"
 EOF
     rpp apply --phase base >/dev/null 2>&1
     _ti_cmd=$(cat "$ROOT/boot/firmware/cmdline.txt" 2>/dev/null)
@@ -236,6 +238,8 @@ EOF
     rpp apply --phase base >/dev/null 2>&1
     _ti_n=$(grep -o 'cfg80211.ieee80211_regdom=GB' "$ROOT/boot/firmware/cmdline.txt" | wc -l | tr -d ' ')
     assert_eq "regdomain not duplicated on re-apply" "$_ti_n" "1"
+    _ti_n=$(grep -o 'quiet splash' "$ROOT/boot/firmware/cmdline.txt" | wc -l | tr -d ' ')
+    assert_eq "boot.cmdline_txt not duplicated on re-apply" "$_ti_n" "1"
     rm -rf "$ROOT"
 
     # --- Report is cumulative across phases + Connect device-identity capture ---
