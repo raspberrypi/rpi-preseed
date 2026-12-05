@@ -103,6 +103,7 @@ atomic_write() {
     # Best-effort durability; sync(1) is always available even if fsync isn't.
     sync "$_aw_tmp" 2>/dev/null || sync
     mv -f "$_aw_tmp" "$_aw_path" || { rm -f "$_aw_tmp"; return 1; }
+    sync "$_aw_path" 2>/dev/null || sync
     return 0
 }
 
