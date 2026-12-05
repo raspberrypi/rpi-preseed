@@ -48,6 +48,16 @@ t_modes() {
     assert_eq "sync_applied flushes the boot partition and the state directory's filesystem" \
         "$_tm_calls" "sync -f $RPI_PRESEED_BOOT_DIR $STATE_DIR"
 
+    _tm_calls=$(
+        # shellcheck disable=SC2317  # called by atomic_write, not from here
+        sync() { case $1 in */.tmp.*) printf 'sync temp; ' ;; *) printf 'sync %s; ' "$*" ;; esac; }
+        # shellcheck disable=SC2317
+        mv() { printf 'mv; '; command mv "$@"; }
+        printf 'x\n' | atomic_write "$_tm_d/synced"
+    )
+    assert_eq "atomic_write syncs the file before and after the rename" \
+        "$_tm_calls" "sync temp; mv; sync $_tm_d/synced; "
+
     rm -rf "$_tm_d"
 }
 
