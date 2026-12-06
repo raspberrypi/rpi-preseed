@@ -3,6 +3,7 @@ Description=rpi-preseed early runcmds (pre-network)
 Documentation=man:rpi-preseed(5)
 After=rpi-preseed.service
 Before=network-pre.target
+Wants=network-pre.target
 ConditionPathExists=/var/lib/rpi-preseed/applied
 ConditionPathExists=!/var/lib/rpi-preseed/early-runcmd-done
 

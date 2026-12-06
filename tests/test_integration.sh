@@ -42,6 +42,20 @@ EOF
     assert_ncontains "usb_gadget not faked via dwc2 overlay" "$(cat "$ROOT/boot/firmware/config.txt" 2>/dev/null)" "dtoverlay=dwc2"
     assert_contains "usb_gadget reports needing rpi-usb-gadget" "$(cat "$ROOT/var/lib/rpi-preseed/report.json" 2>/dev/null)" "requires rpi-usb-gadget"
 
+    _ti_g=$(mktemp -d)
+    # shellcheck disable=SC2016  # written out as a script, expanded when it runs
+    printf '%s\n' '#!/bin/sh' 'if read -r x; then echo "read $x"; else echo eof; fi >"$TI_GADGET_OUT"' >"$_ti_g/rpi-usb-gadget"
+    chmod +x "$_ti_g/rpi-usb-gadget"
+    (
+        # shellcheck source=src/apply/interfaces.sh
+        . "$RPI_PRESEED_SRCDIR/apply/interfaces.sh"
+        PATH="$_ti_g:$PATH"; TI_GADGET_OUT="$_ti_g/out"; export TI_GADGET_OUT
+        helpers_live() { return 0; }
+        echo y | _apply_usb_gadget 1
+    ) >/dev/null 2>&1
+    assert_eq "rpi-usb-gadget runs with no input, so a prompt cannot hold the apply" "$(cat "$_ti_g/out" 2>/dev/null)" "eof"
+    rm -rf "$_ti_g"
+
     # --- Run-once: second (non-force) apply is skipped ---
     echo "SENTINEL" >"$ROOT/etc/hostname"
     rpp apply-base >/dev/null 2>&1

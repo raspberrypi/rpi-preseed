@@ -50,7 +50,8 @@ _apply_interface_toggle() {
 _apply_usb_gadget() {
     if helpers_live && have rpi-usb-gadget; then
         if [ "$1" -eq 1 ]; then _aug=on; else _aug=off; fi
-        report_run interfaces.usb_gadget rpi-usb-gadget rpi-usb-gadget "$_aug"
+        # No input, so the tool's prompt for an unsupported model cannot hang the apply.
+        report_run interfaces.usb_gadget rpi-usb-gadget rpi-usb-gadget "$_aug" </dev/null
     elif [ "$1" -eq 1 ]; then
         report_key interfaces.usb_gadget skipped "requires rpi-usb-gadget package"
         log_warn "interfaces.usb_gadget: install the rpi-usb-gadget package to enable USB gadget mode"
