@@ -103,6 +103,7 @@ atomic_write() {
     # Best-effort durability; sync(1) is always available even if fsync isn't.
     sync "$_aw_tmp" 2>/dev/null || sync
     mv -f "$_aw_tmp" "$_aw_path" || { rm -f "$_aw_tmp"; return 1; }
+    sync "$_aw_path" 2>/dev/null || sync
     return 0
 }
 
@@ -117,6 +118,11 @@ burn_rewrite() {
     fi
     cat "$2" >"$1" || return 1
     sync "$1" 2>/dev/null || sync
+}
+
+# sync_applied — flush the boot and root filesystems at the end of a phase.
+sync_applied() {
+    sync -f "$RPI_PRESEED_BOOT_DIR" "$STATE_DIR" 2>/dev/null || sync
 }
 
 # user_ids USER — "uid:gid" for USER on the target, empty when not found.
