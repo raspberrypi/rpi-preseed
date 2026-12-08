@@ -249,7 +249,9 @@ describes the kinds.
 .TP
 .B /usr/lib/rpi-preseed/domains
 Written by an image's build, not by rpi-preseed: what this image can keep.
-Absent on an ordinary image, where everything applies. See
+Absent on an ordinary image, where everything applies. An rpi-image-gen
+A/B image without one has nothing applied, and its config is kept for a
+later boot. See
 .BR "AVAILABILITY LIST" .
 .TP
 .B /boot/firmware/rpi-preseed/

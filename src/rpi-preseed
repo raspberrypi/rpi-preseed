@@ -114,6 +114,13 @@ do_base() {
     if ! validate_config; then
         log_error "configuration invalid; refusing to apply"; _base_fail; toml_cleanup; return 1
     fi
+    # An A/B image keeps only what its build arranged. Without the list there
+    # is no telling what that is, and a setting applied now and lost at the
+    # next boot is never applied again.
+    if has_slot_state && ! has_available; then
+        log_error "this A/B image has no $RPI_PRESEED_DOMAINS; nothing applied, config left unconsumed"
+        _base_fail retry; toml_cleanup; return 1
+    fi
     # After validation, which judges the config as written.
     drop_unavailable
 

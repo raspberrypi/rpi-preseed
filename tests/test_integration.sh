@@ -952,6 +952,8 @@ TOML
     # An A/B image is never given up on.
     rm -rf "$_rc_r/var/lib"; cp "$_rc_cfg.orig" "$_rc_cfg"
     printf '#!/bin/sh\n' >"$_rc_r/save"; chmod +x "$_rc_r/save"
+    mkdir -p "$_rc_r/usr/lib/rpi-preseed"
+    printf 'system\nusers\n' >"$_rc_r/usr/lib/rpi-preseed/domains"
     SLOT_STATE_SAVE="$_rc_r/save"; export SLOT_STATE_SAVE
     _rc_boot; _rc_boot; _rc_boot; _rc_boot
     unset SLOT_STATE_SAVE
@@ -1026,6 +1028,18 @@ TOML
     rm -f "$_av_l"
     _av_run
     assert_contains "no list: everything applies" "$(cat "$_av_r/boot/firmware/cmdline.txt")" "regdom=GB"
+
+    # An A/B image without a list cannot say what it keeps: nothing is applied.
+    rm -f "$_av_r/etc/hostname"
+    printf '#!/bin/sh\n' >"$_av_r/save"; chmod +x "$_av_r/save"
+    SLOT_STATE_SAVE="$_av_r/save" _av_run
+    assert_contains "A/B image without a list fails the apply" "$_av_rep" '"status": "failed",'
+    assert_fail "A/B image without a list applies nothing" "[ -e '$_av_r/etc/hostname' ]"
+    assert_fail "A/B image without a list leaves no applied stamp" "[ -e '$_av_r/var/lib/rpi-preseed/applied' ]"
+    assert_contains "A/B image without a list is retried" \
+        "$(cat "$_av_r/var/lib/rpi-preseed/apply-failed" 2>/dev/null)" "retry=1"
+    assert_eq "A/B image without a list keeps the config" "$(cmp -s "$_av_cfg" "$_av_cfg.orig"; echo $?)" "0"
+    rm -f "$_av_r/save"
 
     # Anything but a single name is not an entry.
     printf '%s\n' "system file /etc/hostname" "wlan.ssid" >"$_av_l"
