@@ -4,6 +4,7 @@ Documentation=man:rpi-preseed(5)
 DefaultDependencies=yes
 After=local-fs.target systemd-sysusers.service systemd-tmpfiles-setup.service
 After=dbus.service
+Before=sshswitch.service
 # Structural barrier: finish before any login surface can start a UID 1000 session.
 Before=systemd-user-sessions.service network-pre.target userconfig.service
 Before=getty.target getty@tty1.service serial-getty@ttyS0.service display-manager.service

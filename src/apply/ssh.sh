@@ -26,6 +26,40 @@ apply_ssh() {
     else
         _apply_ssh_fallback "$_ash_enabled"
     fi
+    [ "$_ash_enabled" -eq 1 ] || _ssh_turn_off
+}
+
+# _ssh_turn_off — [ssh] enabled = false: leave sshd disabled and not running.
+# The helper's --disabled only skips enabling, so stop and disable it here, and
+# remove the flag files sshswitch would turn it back on from.
+_ssh_turn_off() {
+    for _sto_f in /boot/firmware/ssh /boot/firmware/ssh.txt /boot/ssh /boot/ssh.txt; do
+        _sto_p=$(target_path "$_sto_f")
+        [ -e "$_sto_p" ] || continue
+        writable_or_skip ssh.disable "$_sto_p" || continue
+        rm -f "$_sto_p" || report_key ssh.disable failed "could not remove $_sto_f"
+    done
+    if helpers_live && have systemctl; then
+        if ! systemctl cat ssh.service >/dev/null 2>&1; then
+            report_key ssh.disable skipped "no ssh.service"
+            return 0
+        fi
+        set -- ssh.service
+        systemctl cat ssh.socket >/dev/null 2>&1 && set -- ssh.socket "$@"
+        report_run ssh.disable systemctl systemctl disable --now "$@"
+        _ssh_end_lost_listener
+    fi
+}
+
+# _ssh_end_lost_listener — systemd 257 can show ssh.service dead while its sshd
+# still listens, and then stop misses it (fixed upstream in a77c7a8224). End the
+# listener only: with UsePAM no, the sessions are in the unit's cgroup as well.
+_ssh_end_lost_listener() {
+    _sel_cg=$(systemctl show -p ControlGroup --value ssh.service 2>/dev/null)
+    [ -n "$_sel_cg" ] && [ -r "/sys/fs/cgroup$_sel_cg/cgroup.procs" ] || return 0
+    while read -r _sel_pid; do
+        grep -qa '\[listener\]' "/proc/$_sel_pid/cmdline" 2>/dev/null && kill "$_sel_pid"
+    done <"/sys/fs/cgroup$_sel_cg/cgroup.procs"
 }
 
 # ssh_add_keys USER — append the keys on stdin to USER's authorized_keys.
