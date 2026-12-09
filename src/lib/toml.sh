@@ -88,8 +88,13 @@ _toml_opens_multiline() {
     printf '%s\n' "$1" | _toml_scan | grep -q '^M$'
 }
 
-# toml_parse FILE — parse into a fresh store. Returns non-zero on a hard error.
+# toml_parse FILE — parse into a fresh store. Returns non-zero on a hard error,
+# leaving no store behind.
 toml_parse() {
+    _toml_parse "$@" || { toml_cleanup; return 1; }
+}
+
+_toml_parse() {
     _tp_file="$1"
     [ -f "$_tp_file" ] || { echo "toml: no such file: $_tp_file" >&2; return 1; }
     TOML_STORE=$(mktemp) || return 1

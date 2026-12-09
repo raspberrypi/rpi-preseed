@@ -179,11 +179,16 @@ _base_fail() {
     sync_applied
 }
 
+# blank_config_secrets — filter: blank the password and token values of a config.
+blank_config_secrets() {
+    sed -E 's/^([[:space:]]*)(password|token)([[:space:]]*=[[:space:]]*).*/\1\2\3"'"$REDACTED_SECRET"'"/'
+}
+
 # redact_config_secrets FILE — blank secret values in the config, if writable.
 redact_config_secrets() {
     [ -w "$1" ] || { log_warn "config source is read-only, so its secrets stay on it in plain text"; return 0; }
     _rcs_tmp=$(mktemp) || return 1
-    sed -E 's/^([[:space:]]*)(password|token)([[:space:]]*=[[:space:]]*).*/\1\2\3"'"$REDACTED_SECRET"'"/' "$1" >"$_rcs_tmp" \
+    blank_config_secrets <"$1" >"$_rcs_tmp" \
         || { rm -f "$_rcs_tmp"; return 1; }
     if ! cmp -s "$_rcs_tmp" "$1"; then
         if burn_rewrite "$1" "$_rcs_tmp"; then
@@ -301,9 +306,11 @@ cmd_collect_logs() {
     _cl_stage=$(mktemp -d) || return 1
 
     # Build the redaction table from the current config (if any).
+    # A config that does not parse gives no table, so its secrets are blanked by key instead.
     _cl_cfg=$(locate_config) || _cl_cfg=""
-    if [ -n "$_cl_cfg" ]; then
-        toml_parse "$_cl_cfg" >/dev/null 2>&1 && redact_init
+    _cl_redactable=0
+    if [ -n "$_cl_cfg" ] && toml_parse "$_cl_cfg" >/dev/null 2>&1 && redact_init; then
+        _cl_redactable=1
     fi
 
     # Environment snapshot.
@@ -340,7 +347,11 @@ cmd_collect_logs() {
 
     # Config copy (already redacted on-disk after success; redact again defensively).
     if [ -n "$_cl_cfg" ]; then
-        _collect_file "$_cl_cfg" "$_cl_stage/config.toml" "$_cl_full"
+        if [ "$_cl_full" -eq 0 ] && [ "$_cl_redactable" -eq 0 ]; then
+            blank_config_secrets <"$_cl_cfg" >"$_cl_stage/config.toml"
+        else
+            _collect_file "$_cl_cfg" "$_cl_stage/config.toml" "$_cl_full"
+        fi
     fi
 
     _cl_out="$BREADCRUMB_DIR/rpi-preseed-diag-$_cl_ts.tar.gz"
